@@ -231,6 +231,11 @@ impl ChadSelect {
     /// Run multiple queries and return the combined unique results.
     ///
     /// Only results that are non-empty and non-whitespace are included.
+    ///
+    /// Results are deduplicated (first occurrence wins) and returned in
+    /// encounter order: queries in the order given, and within each query the
+    /// engine's result order (document order for CSS/XPath, array order for
+    /// JMESPath, scan order for Regex).
     pub fn select_many(&self, queries: Vec<(i32, &str)>) -> Vec<String> {
         self.select_many_where(queries, default_valid)
     }
@@ -244,16 +249,18 @@ impl ChadSelect {
     where
         F: Fn(&str) -> bool,
     {
-        let mut all_results = HashSet::new();
+        let mut seen = HashSet::new();
+        let mut all_results = Vec::new();
         for (index, query_str) in queries {
             let results = self.query(index, query_str);
             for result in results {
-                if valid(&result) {
-                    all_results.insert(result);
+                if valid(&result) && !seen.contains(&result) {
+                    seen.insert(result.clone());
+                    all_results.push(result);
                 }
             }
         }
-        all_results.into_iter().collect()
+        all_results
     }
 
     /// Execute multiple queries in a single call and return each result set.
