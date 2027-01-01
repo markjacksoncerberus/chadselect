@@ -462,7 +462,10 @@ Execute many queries in one call. Returns `list[list[str]]` in input order.
 CSS, XPath and JSON queries parse documents on first use. By default, the first
 eight documents you add retain their parsed data until `clear()`. CSS and XPath
 use separate trees. Later documents remain searchable and are parsed on each
-query. This limit counts documents, so large trees can still use substantial
+query. Within a `query_batch()` call, queries share a temporary parse of
+each additional document, even when the limit is zero. This temporary data
+is released as the batch advances to the next document.
+The limit counts documents, so large trees can still use substantial
 memory. Set `ChadSelect(max_cached_documents=0)` for one-pass workloads or
 increase the limit for repeated queries across larger batches.
 

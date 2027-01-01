@@ -12,20 +12,21 @@ Includes custom text pseudo-selectors that mirror the Rust crate:
 from __future__ import annotations
 
 import logging
-import re as _re
-from typing import List, Optional, Tuple
+import re
+from functools import lru_cache
+from typing import Iterator, List, Optional, Tuple
 
 from selectolax.lexbor import LexborHTMLParser as HTMLParser
 from selectolax.lexbor import LexborNode as Node
 
-from chadselect._functions import parse_and_apply, split_functions
+from chadselect._functions import can_limit, parse_and_apply, split_functions
 from chadselect.engine import DocumentCache, parse_document
 
 logger = logging.getLogger(__name__)
 
 # ── pseudo-selector regex ────────────────────────────────────────────────────
 # Matches  :pseudo-name('argument')  (with optional trailing selectors)
-_PSEUDO_RE = _re.compile(
+_PSEUDO_RE = re.compile(
     r":(?P<pseudo>has-text|contains-text|text-equals|text-starts|text-ends)"
     # Argument may be single-quoted, double-quoted, or unquoted (matching the
     # Rust crate, which accepts `:has-text(VIN)` as well as `:has-text('VIN')`).
@@ -51,16 +52,8 @@ def _extract_pseudo(selector: str) -> Tuple[str, Optional[str], Optional[str], s
     return base, m.group("pseudo"), arg, trailing
 
 
-def _node_text(node: Node) -> str:
-    """Full text content (subtree), stripped."""
-    return (node.text(strip=True) or "").strip()
-
-
-def _matches_pseudo(node: Node, pseudo: str, arg: str) -> bool:
-    text = _node_text(node)
-    if pseudo == "has-text":
-        return arg in text
-    if pseudo == "contains-text":
+def _matches_pseudo(text: str, pseudo: str, arg: str) -> bool:
+    if pseudo in ("has-text", "contains-text"):
         return arg in text
     if pseudo == "text-equals":
         return text == arg
@@ -109,73 +102,100 @@ def _apply_post(node: Node, post: str) -> List[Node]:
         return []
 
 
+@lru_cache(maxsize=256)
+def _prepare(query: str):
+    """Keep only query metadata here. Node references belong to the document."""
+    selector, chain = split_functions(query)
+    attr = _extract_get_attr(chain) if chain else None
+    if attr:
+        chain = _remove_get_attr(chain)
+    return _extract_pseudo(selector), attr, chain.strip()
+
+
+def _pseudo_values(
+    nodes: List[Node], pseudo: str, arg: str, trailing: str, attr: str | None
+) -> Iterator[str | None]:
+    for node in nodes:
+        text = node.text(strip=True)
+        if not _matches_pseudo(text.strip(), pseudo, arg):
+            continue
+        if trailing:
+            for child in _apply_post(node, trailing):
+                yield child.attributes.get(attr) if attr else child.text(strip=True)
+        else:
+            # The pseudo already extracted the subtree text.
+            yield node.attributes.get(attr) if attr else text
+
+
 def process(
-    selector_with_functions: str, html: str, cache: DocumentCache | None = None
+    selector_with_functions: str,
+    html: str,
+    cache: DocumentCache | None = None,
+    *,
+    limit: int | None = None,
 ) -> List[str]:
-    """Run a CSS selector against HTML content, with optional ``>>`` functions."""
-    selector, func_chain = split_functions(selector_with_functions)
-
-    # Check for get-attr in the function chain — need to handle before parsing
-    attr_name = _extract_get_attr(func_chain)
-    if attr_name:
-        func_chain = _remove_get_attr(func_chain)
-
+    """Return CSS matches, optionally stopping after enough usable results."""
+    (base, pseudo, arg, trailing), attr, chain = _prepare(selector_with_functions)
     tree = parse_document(html, HTMLParser, cache)
 
-    # ── custom pseudo-selector handling ──────────────────────────────────
-    base, pseudo, pseudo_arg, trailing = _extract_pseudo(selector)
-    if pseudo:
+    # Lexbor can stop its native traversal on the first match. If extraction
+    # or a transformation discards it, fall back to the complete query.
+    if limit == 1 and not pseudo and (not chain or can_limit(chain)):
         try:
-            candidates = tree.css(base) if base else [tree.body]
+            first = tree.css_first(base)
         except Exception as e:
             logger.warning("CSS selector failed for '%s': %s", base, e)
             return []
-
-        matched_nodes: List[Node] = []
-        for node in candidates:
-            if _matches_pseudo(node, pseudo, pseudo_arg):  # type: ignore[arg-type]
-                if trailing:
-                    # e.g. ":has-text('Exterior:') .value" (descendant), or a
-                    # combinator like ":text-equals('X') + span" (sibling).
-                    matched_nodes.extend(_apply_post(node, trailing))
-                else:
-                    matched_nodes.append(node)
-        nodes = matched_nodes
-    else:
-        try:
-            nodes = tree.css(selector)
-        except Exception as e:
-            logger.warning("CSS selector failed for '%s': %s", selector, e)
+        if first is None:
             return []
+        value = first.attributes.get(attr) if attr else first.text(strip=True)
+        if value:
+            result = parse_and_apply([value], chain) if chain else [value]
+            if result:
+                return result
 
-    # ── extract text / attributes ────────────────────────────────────────
-    results: List[str] = []
-    for node in nodes:
-        if attr_name:
-            val = node.attributes.get(attr_name, "")
-            if val:
-                results.append(val)
+    try:
+        nodes = [tree.body] if pseudo and not base else tree.css(base)
+    except Exception as e:
+        logger.warning("CSS selector failed for '%s': %s", base, e)
+        return []
+
+    if not pseudo and (chain or limit is None):
+        # Keep unrestricted extraction in one pass without a generator frame.
+        if attr:
+            results = [v for node in nodes if (v := node.attributes.get(attr))]
         else:
-            text = node.text(strip=True)
-            if text:
-                results.append(text)
+            results = [v for node in nodes if (v := node.text(strip=True))]
+        return parse_and_apply(results, chain) if chain else results
 
-    if func_chain.strip():
-        results = parse_and_apply(results, func_chain)
+    if pseudo:
+        values = _pseudo_values(nodes, pseudo, arg or "", trailing, attr)
+    elif attr:
+        values = (node.attributes.get(attr) for node in nodes)
+    else:
+        values = (node.text(strip=True) for node in nodes)
 
+    # A chain can drop arbitrary matches or combine them all into one.
+    if chain:
+        return parse_and_apply([v for v in values if v], chain)
+
+    results = []
+    for value in values:
+        if value:
+            results.append(value)
+            if len(results) == limit:
+                break
     return results
 
 
 def _extract_get_attr(func_chain: str) -> str | None:
     """Extract the attribute name from a ``get-attr('name')`` call."""
-    import re
     m = re.search(r"get-attr\(['\"](\w[\w-]*?)['\"]\)", func_chain)
     return m.group(1) if m else None
 
 
 def _remove_get_attr(func_chain: str) -> str:
     """Remove ``get-attr(...)`` from a function chain string."""
-    import re
     cleaned = re.sub(r"\s*get-attr\(['\"][\w-]+?['\"]\)\s*", " ", func_chain)
     # Clean up stray >> delimiters
     cleaned = re.sub(r"(>>\s*)+", ">> ", cleaned).strip().strip(">>").strip()

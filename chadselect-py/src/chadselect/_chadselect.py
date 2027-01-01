@@ -39,6 +39,24 @@ class _ContentItem:
         return type(self), (self.content, self.content_type, self.parsed is not None)
 
 
+def _run(
+    kind: QueryType,
+    expression: str,
+    content: str,
+    parsed: DocumentCache | None,
+    remaining: int,
+) -> List[str]:
+    """Engines may stop once the requested transformed value is available."""
+    limit = None if remaining == -1 else remaining + 1
+    if kind is QueryType.CSS:
+        return css_engine.process(expression, content, parsed, limit=limit)
+    if kind is QueryType.XPATH:
+        return xpath_engine.process(expression, content, parsed, limit=limit)
+    if kind is QueryType.REGEX:
+        return regex_engine.process(expression, content, limit=limit)
+    return json_engine.process(expression, content, parsed, limit=limit)
+
+
 class ChadSelect:
     """Unified data extraction — CSS, XPath, Regex, and JMESPath.
 
@@ -123,16 +141,7 @@ class ChadSelect:
             if not is_query_compatible(query_type, item.content_type):
                 continue
 
-            if query_type == QueryType.CSS:
-                results = css_engine.process(expression, item.content, item.parsed)
-            elif query_type == QueryType.XPATH:
-                results = xpath_engine.process(expression, item.content, item.parsed)
-            elif query_type == QueryType.REGEX:
-                results = regex_engine.process(expression, item.content)
-            elif query_type == QueryType.JSON:
-                results = json_engine.process(expression, item.content, item.parsed)
-            else:
-                results = []
+            results = _run(query_type, expression, item.content, item.parsed, remaining)
 
             # Index after per-document transformations such as join().
             if index == -1:
@@ -230,7 +239,43 @@ class ChadSelect:
         Returns a list of result lists, one per input query, in order.
         This is the most efficient way to extract many fields.
         """
-        return [self.query(index, q) for index, q in queries]
+        if len(self._content_list) <= self._max_cached_documents:
+            return [self.query(index, q) for index, q in queries]
+
+        # Visit one document at a time so even documents outside the retained
+        # cache are parsed at most once per engine during a batch.
+        output: List[List[str]] = []
+        pending = {}
+        for pos, (index, query) in enumerate(queries):
+            output.append([])
+            if index < -1:
+                logger.warning("Invalid index: %d", index)
+                continue
+            kind, expression = parse_query(query)
+            pending[pos] = (kind, expression, index, index)
+
+        for item in self._content_list:
+            if not pending:
+                break
+            parsed = item.parsed if item.parsed is not None else {}
+            for pos, (kind, expression, index, remaining) in list(pending.items()):
+                if not is_query_compatible(kind, item.content_type):
+                    continue
+                values = _run(kind, expression, item.content, parsed, remaining)
+                if remaining == -1:
+                    output[pos].extend(values)
+                elif remaining < len(values):
+                    output[pos].append(values[remaining])
+                    del pending[pos]
+                elif values:
+                    pending[pos] = (kind, expression, index, remaining - len(values))
+
+        for _, _, index, remaining in pending.values():
+            if remaining >= 0:
+                logger.warning(
+                    "Index %d out of range (have %d results)", index, index - remaining
+                )
+        return output
 
     # ── Dunder ──────────────────────────────────────────────────────────
 

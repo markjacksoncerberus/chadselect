@@ -59,7 +59,7 @@ def parse_and_apply(results: List[str], func_chain_str: str) -> List[str]:
     for name, args in _parse_chain(func_chain_str):
         results = _apply_one(results, name, args)
         # Filter empty results after each step (matches Rust behavior)
-        results = [r for r in results if r]
+        results = list(filter(None, results))
     return results
 
 
@@ -67,6 +67,12 @@ def parse_and_apply(results: List[str], func_chain_str: str) -> List[str]:
 def _parse_chain(chain: str) -> Tuple[Tuple[str, str], ...]:
     parts = (part.strip() for part in chain.split(FUNCTION_PIPE))
     return tuple(_parse_function(part) for part in parts if part)
+
+
+@lru_cache(maxsize=256)
+def can_limit(chain: str) -> bool:
+    """Only pointwise functions can run on an incomplete set of matches."""
+    return all(name not in ("join", "concat") for name, _ in _parse_chain(chain))
 
 
 def _parse_function(func_str: str) -> Tuple[str, str]:
@@ -86,7 +92,7 @@ def _parse_function(func_str: str) -> Tuple[str, str]:
 def _apply_one(results: List[str], name: str, args_str: str) -> List[str]:
     """Apply a single function to all results."""
     if name == "normalize-space":
-        return [re.sub(r"\s+", " ", s).strip() for s in results]
+        return [" ".join(s.split()) for s in results]
 
     if name == "trim":
         return [s.strip() for s in results]
@@ -113,8 +119,7 @@ def _apply_one(results: List[str], name: str, args_str: str) -> List[str]:
         for s in results:
             idx = s.find(delim)
             out.append(s[idx + len(delim):] if idx != -1 else "")
-        # Filter out empty results (matches Rust behavior)
-        return [r for r in out if r]
+        return out
 
     if name == "substring-before":
         delim = args_str.strip().strip("\"'")
@@ -166,14 +171,15 @@ def _apply_one(results: List[str], name: str, args_str: str) -> List[str]:
             m = rx.search(s)
             if m:
                 out.append(m.group(1) if m.lastindex else m.group(0))
-        return [r for r in out if r]
+        return out
 
     if name == "regex-replace":
         args = _parse_two_string_args(args_str)
         if args:
             pat, repl = args
             try:
-                return [re.sub(pat, repl, s) for s in results]
+                sub = re.compile(pat).sub
+                return [sub(repl, s) for s in results]
             except re.error:
                 return results
         return results
@@ -184,7 +190,7 @@ def _apply_one(results: List[str], name: str, args_str: str) -> List[str]:
         for s in results:
             idx = s.rfind(delim)
             out.append(s[idx + len(delim):] if idx != -1 else "")
-        return [r for r in out if r]
+        return out
 
     if name == "substring-before-last":
         delim = args_str.strip().strip("\"'")
@@ -196,6 +202,7 @@ def _apply_one(results: List[str], name: str, args_str: str) -> List[str]:
     return results
 
 
+@lru_cache(maxsize=256)
 def _parse_two_string_args(args_str: str) -> Tuple[str, str] | None:
     """Parse ``'find', 'replace'`` from an argument string."""
     # Match 'x', 'y' or "x", "y"
