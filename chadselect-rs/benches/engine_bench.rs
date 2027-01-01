@@ -15,7 +15,7 @@ use criterion::{black_box, criterion_group, criterion_main, Criterion};
 const COLORS: [&str; 5] = ["Black", "White", "Silver", "Red", "Blue"];
 const ENGINES: [&str; 5] = ["2.0L Turbo", "3.6L V6", "5.0L V8", "Electric", "Hybrid"];
 
-/// 200-product e-commerce page (~30 KB).
+/// 200-product e-commerce page.
 fn ecommerce_html() -> String {
     let mut html = String::with_capacity(40_000);
     html.push_str("<html><body>\n<div class=\"products\">\n");
@@ -169,7 +169,7 @@ fn bench_xpath(c: &mut Criterion) {
     g.bench_function("headline", |b| {
         let mut cs = ChadSelect::new();
         cs.add_html(news.clone());
-        b.iter(|| black_box(cs.select(0, "xpath://h1[@class='headline']/text()")));
+        b.iter(|| black_box(cs.query(0, "xpath://h1[@class='headline']/text()")));
     });
 
     g.bench_function("all_data_skus", |b| {
@@ -187,7 +187,7 @@ fn bench_xpath(c: &mut Criterion) {
     g.bench_function("normalize_space", |b| {
         let mut cs = ChadSelect::new();
         cs.add_html(news.clone());
-        b.iter(|| black_box(cs.select(0, "xpath:normalize-space(//h1)")));
+        b.iter(|| black_box(cs.query(0, "xpath:normalize-space(//h1)")));
     });
 
     g.finish();
@@ -254,7 +254,7 @@ fn bench_json(c: &mut Criterion) {
     g.bench_function("nested_spec", |b| {
         let mut cs = ChadSelect::new();
         cs.add_json(json.clone());
-        b.iter(|| black_box(cs.select(0, "json:products[0].specs.weight")));
+        b.iter(|| black_box(cs.query(0, "json:products[0].specs.weight")));
     });
 
     g.bench_function("flatten_categories", |b| {

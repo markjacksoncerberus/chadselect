@@ -11,6 +11,8 @@ Available as a **Rust crate** and a **Python package** — same API, same query 
 | [**chadselect** (Rust)](chadselect-rs/) | `cargo add chadselect` | regex, chadpath, scraper, jmespath |
 | [**chadselect** (Python)](chadselect-py/) | `pip install chadselect` | re, lxml, selectolax, jmespath |
 
+[Compare query times](#query-times) · [All 20 benchmarks and reproduction steps](BENCHMARKS.md)
+
 ---
 
 ## Why ChadSelect?
@@ -219,6 +221,18 @@ color = cs.select(0, "css:.item:has-text('Exterior:') .value")
 result = cs.select(0, "css:.item:has-text('Interior:') .value >> uppercase()")
 # => "BLACK LEATHER"
 ```
+
+---
+
+## Query times
+
+These four queries each return 200 values from a document that has already been parsed.
+The Python preview includes unreleased optimizations. For the package installed by
+`pip install chadselect`, see the Python 0.4.0 bars.
+
+[![Repeat query times for CSS, XPath, regex and JMESPath in Rust and Python](benchmarks/query-times.svg)](BENCHMARKS.md)
+
+[See first-query and repeat-query times for all 20 workloads](BENCHMARKS.md), including the cost of parsing a new document.
 
 ---
 

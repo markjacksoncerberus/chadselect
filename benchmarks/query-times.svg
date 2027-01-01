@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="500" viewBox="0 0 960 500" role="img" aria-labelledby="title desc">
+  <title id="title">Median repeat query time in microseconds</title>
+  <desc id="desc">Each panel shows the time to return 200 values. Shorter bars are faster. Each panel has its own scale. The data table follows in BENCHMARKS.md.</desc>
+  <rect width="960" height="500" rx="16" fill="#f6f8fa"/>
+  <g font-family="Liberation Sans, Arial, sans-serif" fill="#16293d">
+    <text x="28" y="40" font-size="25" font-weight="bold">Repeat query time · 200 results</text>
+    <text x="28" y="68" font-size="16" fill="#41546b">Median in microseconds (µs). Shorter is faster. Compare bars within each panel.</text>
+    <g transform="translate(24 88)">
+      <rect width="448" height="186" rx="10" fill="#fff" stroke="#d6dfe8"/>
+      <text x="16" y="33" font-size="19" font-weight="bold">CSS · Product titles</text>
+      <text x="16" y="73" font-size="16">Rust 0.4.5</text>
+      <rect x="142" y="59" width="118.99" height="18" rx="3" fill="#b34b22"/>
+      <text x="429" y="73" font-size="17" text-anchor="end" font-weight="bold">122</text>
+      <text x="16" y="113" font-size="16">Python 0.4.0</text>
+      <rect x="142" y="99" width="211.00" height="18" rx="3" fill="#2467bf"/>
+      <text x="429" y="113" font-size="17" text-anchor="end" font-weight="bold">216</text>
+      <text x="16" y="153" font-size="16">Python preview</text>
+      <rect x="142" y="139" width="208.91" height="18" rx="3" fill="#008171"/>
+      <text x="429" y="153" font-size="17" text-anchor="end" font-weight="bold">213</text>
+    </g>
+    <g transform="translate(488 88)">
+      <rect width="448" height="186" rx="10" fill="#fff" stroke="#d6dfe8"/>
+      <text x="16" y="33" font-size="19" font-weight="bold">XPath · Buy link URLs</text>
+      <text x="16" y="73" font-size="16">Rust 0.4.5</text>
+      <rect x="142" y="59" width="211.00" height="18" rx="3" fill="#b34b22"/>
+      <text x="429" y="73" font-size="17" text-anchor="end" font-weight="bold">2,168</text>
+      <text x="16" y="113" font-size="16">Python 0.4.0</text>
+      <rect x="142" y="99" width="63.03" height="18" rx="3" fill="#2467bf"/>
+      <text x="429" y="113" font-size="17" text-anchor="end" font-weight="bold">648</text>
+      <text x="16" y="153" font-size="16">Python preview</text>
+      <rect x="142" y="139" width="27.03" height="18" rx="3" fill="#008171"/>
+      <text x="429" y="153" font-size="17" text-anchor="end" font-weight="bold">278</text>
+    </g>
+    <g transform="translate(24 288)">
+      <rect width="448" height="186" rx="10" fill="#fff" stroke="#d6dfe8"/>
+      <text x="16" y="33" font-size="19" font-weight="bold">Regex · VIN captures</text>
+      <text x="16" y="73" font-size="16">Rust 0.4.5</text>
+      <rect x="142" y="59" width="211.00" height="18" rx="3" fill="#b34b22"/>
+      <text x="429" y="73" font-size="17" text-anchor="end" font-weight="bold">256</text>
+      <text x="16" y="113" font-size="16">Python 0.4.0</text>
+      <rect x="142" y="99" width="185.66" height="18" rx="3" fill="#2467bf"/>
+      <text x="429" y="113" font-size="17" text-anchor="end" font-weight="bold">225</text>
+      <text x="16" y="153" font-size="16">Python preview</text>
+      <rect x="142" y="139" width="67.89" height="18" rx="3" fill="#008171"/>
+      <text x="429" y="153" font-size="17" text-anchor="end" font-weight="bold">82.4</text>
+    </g>
+    <g transform="translate(488 288)">
+      <rect width="448" height="186" rx="10" fill="#fff" stroke="#d6dfe8"/>
+      <text x="16" y="33" font-size="19" font-weight="bold">JMESPath · Product names</text>
+      <text x="16" y="73" font-size="16">Rust 0.4.5</text>
+      <rect x="142" y="59" width="26.82" height="18" rx="3" fill="#b34b22"/>
+      <text x="429" y="73" font-size="17" text-anchor="end" font-weight="bold">30.2</text>
+      <text x="16" y="113" font-size="16">Python 0.4.0</text>
+      <rect x="142" y="99" width="211.00" height="18" rx="3" fill="#2467bf"/>
+      <text x="429" y="113" font-size="17" text-anchor="end" font-weight="bold">238</text>
+      <text x="16" y="153" font-size="16">Python preview</text>
+      <rect x="142" y="139" width="72.36" height="18" rx="3" fill="#008171"/>
+      <text x="429" y="153" font-size="17" text-anchor="end" font-weight="bold">81.6</text>
+    </g>
+  </g>
+</svg>

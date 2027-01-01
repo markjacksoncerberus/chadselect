@@ -30,7 +30,7 @@ CAT2 = ["home", "office", "outdoor", "kitchen", "garage"]
 
 
 def _ecommerce_html() -> str:
-    """200-product e-commerce page (~30 KB)."""
+    """200-product e-commerce page."""
     rows = []
     for i in range(200):
         rows.append(
