@@ -7,6 +7,7 @@ Mirrors the Rust crate's ``query.rs`` exactly.
 from __future__ import annotations
 
 from enum import Enum, auto
+from functools import lru_cache
 from typing import Tuple
 
 #: The function-pipe delimiter used to separate a selector expression from its
@@ -46,6 +47,7 @@ _COMPAT = {
 }
 
 
+@lru_cache(maxsize=256)
 def parse_query(query: str) -> Tuple[QueryType, str]:
     """Parse a prefixed query string into ``(QueryType, expression)``.
 

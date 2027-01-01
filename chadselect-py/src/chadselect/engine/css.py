@@ -15,9 +15,11 @@ import logging
 import re as _re
 from typing import List, Optional, Tuple
 
-from selectolax.lexbor import LexborHTMLParser as HTMLParser, LexborNode as Node
+from selectolax.lexbor import LexborHTMLParser as HTMLParser
+from selectolax.lexbor import LexborNode as Node
 
-from chadselect._functions import split_functions, parse_and_apply
+from chadselect._functions import parse_and_apply, split_functions
+from chadselect.engine import DocumentCache, parse_document
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +109,9 @@ def _apply_post(node: Node, post: str) -> List[Node]:
         return []
 
 
-def process(selector_with_functions: str, html: str) -> List[str]:
+def process(
+    selector_with_functions: str, html: str, cache: DocumentCache | None = None
+) -> List[str]:
     """Run a CSS selector against HTML content, with optional ``>>`` functions."""
     selector, func_chain = split_functions(selector_with_functions)
 
@@ -116,7 +120,7 @@ def process(selector_with_functions: str, html: str) -> List[str]:
     if attr_name:
         func_chain = _remove_get_attr(func_chain)
 
-    tree = HTMLParser(html)
+    tree = parse_document(html, HTMLParser, cache)
 
     # ── custom pseudo-selector handling ──────────────────────────────────
     base, pseudo, pseudo_arg, trailing = _extract_pseudo(selector)

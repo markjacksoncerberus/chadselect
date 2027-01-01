@@ -3,16 +3,26 @@
 from __future__ import annotations
 
 import logging
+from functools import lru_cache
 from typing import List
 
+from lxml import etree
 from lxml import html as lxml_html
 
-from chadselect._functions import split_functions, parse_and_apply
+from chadselect._functions import parse_and_apply, split_functions
+from chadselect.engine import DocumentCache, parse_document
 
 logger = logging.getLogger(__name__)
 
 
-def process(xpath_with_functions: str, content: str) -> List[str]:
+@lru_cache(maxsize=128)
+def _compile(expression: str) -> etree.XPath:
+    return etree.XPath(expression)
+
+
+def process(
+    xpath_with_functions: str, content: str, cache: DocumentCache | None = None
+) -> List[str]:
     """Run an XPath 1.0 expression against HTML/text content.
 
     Supports ``>>`` function piping.
@@ -20,8 +30,8 @@ def process(xpath_with_functions: str, content: str) -> List[str]:
     xpath_expr, func_chain = split_functions(xpath_with_functions)
 
     try:
-        tree = lxml_html.fromstring(content)
-        raw = tree.xpath(xpath_expr)
+        tree = parse_document(content, lxml_html.fromstring, cache)
+        raw = _compile(xpath_expr)(tree)
     except Exception as e:
         logger.warning("XPath failed for '%s': %s", xpath_expr, e)
         return []

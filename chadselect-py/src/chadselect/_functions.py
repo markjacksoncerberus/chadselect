@@ -12,6 +12,7 @@ Mirrors the Rust crate's ``functions.rs`` exactly.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import List, Tuple
 
 from chadselect._query import FUNCTION_PIPE
@@ -38,6 +39,7 @@ def supported_text_functions() -> List[str]:
     ]
 
 
+@lru_cache(maxsize=256)
 def split_functions(input_str: str) -> Tuple[str, str]:
     """Split ``expression >> func1() >> func2()`` into ``(expression, func_chain_str)``.
 
@@ -54,18 +56,20 @@ def parse_and_apply(results: List[str], func_chain_str: str) -> List[str]:
     if not func_chain_str.strip():
         return results
 
-    for func_str in func_chain_str.split(FUNCTION_PIPE):
-        func_str = func_str.strip()
-        if not func_str:
-            continue
-        results = _apply_one(results, func_str)
+    for name, args in _parse_chain(func_chain_str):
+        results = _apply_one(results, name, args)
         # Filter empty results after each step (matches Rust behavior)
         results = [r for r in results if r]
     return results
 
 
-def _apply_one(results: List[str], func_str: str) -> List[str]:
-    """Apply a single function to all results."""
+@lru_cache(maxsize=256)
+def _parse_chain(chain: str) -> Tuple[Tuple[str, str], ...]:
+    parts = (part.strip() for part in chain.split(FUNCTION_PIPE))
+    return tuple(_parse_function(part) for part in parts if part)
+
+
+def _parse_function(func_str: str) -> Tuple[str, str]:
     paren = func_str.find("(")
     if paren == -1:
         # Shorthand without parens — e.g. "trim"
@@ -76,6 +80,11 @@ def _apply_one(results: List[str], func_str: str) -> List[str]:
         end = func_str.rfind(")")
         args_str = func_str[paren + 1: end if end != -1 else len(func_str)]
 
+    return name, args_str
+
+
+def _apply_one(results: List[str], name: str, args_str: str) -> List[str]:
+    """Apply a single function to all results."""
     if name == "normalize-space":
         return [re.sub(r"\s+", " ", s).strip() for s in results]
 

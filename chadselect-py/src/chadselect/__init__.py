@@ -27,8 +27,8 @@ Post-processing functions (pipe with >>)::
 """
 
 from chadselect._chadselect import ChadSelect
-from chadselect._query import FUNCTION_PIPE, QueryType, parse_query
 from chadselect._functions import supported_text_functions
+from chadselect._query import FUNCTION_PIPE, QueryType, parse_query
 
 __all__ = [
     "ChadSelect",
@@ -37,4 +37,4 @@ __all__ = [
     "parse_query",
     "supported_text_functions",
 ]
-__version__ = "0.3.2"
+__version__ = "0.4.0"

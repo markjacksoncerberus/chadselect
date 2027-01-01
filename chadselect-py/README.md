@@ -5,7 +5,7 @@
 Unified data extraction — **CSS Selectors**, **XPath 1.0**, **Regex**, and **JMESPath** behind one query interface. Load your content, prefix your query, get results. Never raises.
 
 [![PyPI](https://img.shields.io/pypi/v/chadselect.svg)](https://pypi.org/project/chadselect/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/markjacksoncerberus/chadselect/blob/main/LICENSE-MIT)
 
 ```python
 from chadselect import ChadSelect
@@ -458,6 +458,16 @@ assert r == ["42"]
 ### Batch Queries — `query_batch`
 
 Execute many queries in one call. Returns `list[list[str]]` in input order.
+
+CSS, XPath and JSON queries parse documents on first use. By default, the first
+eight documents you add retain their parsed data until `clear()`. CSS and XPath
+use separate trees. Later documents remain searchable and are parsed on each
+query. This limit counts documents, so large trees can still use substantial
+memory. Set `ChadSelect(max_cached_documents=0)` for one-pass workloads or
+increase the limit for repeated queries across larger batches.
+
+An indexed query stops once it finds the requested result. Use `-1` to collect
+all matches.
 
 ```python
 cs = ChadSelect()

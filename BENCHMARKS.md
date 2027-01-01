@@ -1,5 +1,9 @@
 # ChadSelect Benchmarks
 
+> These historical timings predate Python 0.4.0 document caching. To measure
+> fresh and repeated Python batches, install the version under test and run
+> `python chadselect-py/tests/bench_batch.py` from the repository root.
+
 **Rust vs Python** — same fixtures (200 items), same 20 queries, same machine.
 
 > Rust: `cargo bench` (Criterion, 100 samples)

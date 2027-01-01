@@ -7,13 +7,14 @@ API-compatible with the Rust ``chadselect`` crate.
 from __future__ import annotations
 
 import logging
-from typing import Any, Callable, List, Optional, Sequence, Tuple
+from typing import Callable, List, Sequence, Tuple
 
-from chadselect._query import ContentType, QueryType, parse_query, is_query_compatible
+from chadselect._query import ContentType, QueryType, is_query_compatible, parse_query
+from chadselect.engine import DocumentCache
 from chadselect.engine import css as css_engine
-from chadselect.engine import xpath as xpath_engine
-from chadselect.engine import regex as regex_engine
 from chadselect.engine import json as json_engine
+from chadselect.engine import regex as regex_engine
+from chadselect.engine import xpath as xpath_engine
 
 logger = logging.getLogger(__name__)
 
@@ -26,11 +27,16 @@ def _default_valid(s: str) -> bool:
 class _ContentItem:
     """Internal content item with type tag."""
 
-    __slots__ = ("content", "content_type")
+    __slots__ = ("content", "content_type", "parsed")
 
-    def __init__(self, content: str, content_type: ContentType) -> None:
+    def __init__(self, content: str, content_type: ContentType, cache: bool) -> None:
         self.content = content
         self.content_type = content_type
+        self.parsed: DocumentCache | None = {} if cache else None
+
+    def __reduce__(self):
+        # Native parser objects cannot be pickled. Rebuild them on demand.
+        return type(self), (self.content, self.content_type, self.parsed is not None)
 
 
 class ChadSelect:
@@ -54,31 +60,40 @@ class ChadSelect:
         cs.select(0, "css:.price >> normalize-space() >> uppercase()")
     """
 
-    __slots__ = ("_content_list",)
+    __slots__ = ("_content_list", "_max_cached_documents")
 
-    def __init__(self) -> None:
+    def __init__(self, *, max_cached_documents: int = 8) -> None:
+        """Cache parse trees for the first N documents until clear(). Use 0 to disable."""
+        if max_cached_documents < 0:
+            raise ValueError("max_cached_documents must be non-negative")
+        self._max_cached_documents = max_cached_documents
         self._content_list: List[_ContentItem] = []
 
     # ── Content management ──────────────────────────────────────────────
 
+    def _add(self, content: str, content_type: ContentType) -> None:
+        # Keep a stable prefix so repeated full scans don't evict every entry.
+        cache = len(self._content_list) < self._max_cached_documents
+        self._content_list.append(_ContentItem(content, content_type, cache))
+
     def add_text(self, content: str) -> None:
         """Add plain text content."""
-        self._content_list.append(_ContentItem(content, ContentType.TEXT))
+        self._add(content, ContentType.TEXT)
 
     def add_html(self, content: str) -> None:
         """Add HTML content (compatible with CSS, XPath, and Regex)."""
-        self._content_list.append(_ContentItem(content, ContentType.HTML))
+        self._add(content, ContentType.HTML)
 
     def add_json(self, content: str) -> None:
         """Add JSON content (compatible with JMESPath and Regex)."""
-        self._content_list.append(_ContentItem(content, ContentType.JSON))
+        self._add(content, ContentType.JSON)
 
     def content_count(self) -> int:
         """Return the number of loaded content items."""
         return len(self._content_list)
 
     def clear(self) -> None:
-        """Remove all loaded content."""
+        """Remove all loaded content and its cached parse trees."""
         self._content_list.clear()
 
     # ── Querying ────────────────────────────────────────────────────────
@@ -95,8 +110,13 @@ class ChadSelect:
             List of matched strings. Never raises — invalid queries or
             out-of-bounds indices return ``[]``.
         """
+        if index < -1:
+            logger.warning("Invalid index: %d", index)
+            return []
+
         query_type, expression = parse_query(query_str)
 
+        remaining = index
         all_results: List[str] = []
 
         for item in self._content_list:
@@ -104,19 +124,27 @@ class ChadSelect:
                 continue
 
             if query_type == QueryType.CSS:
-                results = css_engine.process(expression, item.content)
+                results = css_engine.process(expression, item.content, item.parsed)
             elif query_type == QueryType.XPATH:
-                results = xpath_engine.process(expression, item.content)
+                results = xpath_engine.process(expression, item.content, item.parsed)
             elif query_type == QueryType.REGEX:
                 results = regex_engine.process(expression, item.content)
             elif query_type == QueryType.JSON:
-                results = json_engine.process(expression, item.content)
+                results = json_engine.process(expression, item.content, item.parsed)
             else:
                 results = []
 
-            all_results.extend(results)
+            # Index after per-document transformations such as join().
+            if index == -1:
+                all_results.extend(results)
+            elif remaining < len(results):
+                return [results[remaining]]
+            else:
+                remaining -= len(results)
 
-        return _select_by_index(all_results, index)
+        if index >= 0:
+            logger.warning("Index %d out of range (have %d results)", index, index - remaining)
+        return all_results
 
     def select(self, index: int, query_str: str) -> str:
         """Return a single result string, or ``""``.
@@ -211,18 +239,3 @@ class ChadSelect:
 
     def __len__(self) -> int:
         return self.content_count()
-
-
-def _select_by_index(results: List[str], index: int) -> List[str]:
-    """Select results by index — ``-1`` means 'all'."""
-    if index == -1:
-        return results
-    if index >= 0:
-        if index < len(results):
-            return [results[index]]
-        logger.warning(
-            "Index %d out of range (have %d results)", index, len(results)
-        )
-        return []
-    logger.warning("Invalid index: %d", index)
-    return []
