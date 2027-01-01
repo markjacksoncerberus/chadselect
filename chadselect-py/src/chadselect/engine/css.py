@@ -15,7 +15,7 @@ import logging
 import re as _re
 from typing import List, Optional, Tuple
 
-from selectolax.parser import HTMLParser, Node
+from selectolax.lexbor import LexborHTMLParser as HTMLParser, LexborNode as Node
 
 from chadselect._functions import split_functions, parse_and_apply
 
