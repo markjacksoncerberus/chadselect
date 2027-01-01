@@ -4,15 +4,15 @@ Use the [first-query table](#first-query-on-a-fresh-document) to estimate the co
 extracting one field per page. Use the [repeat-query table](#repeat-query-on-a-parsed-document)
 when extracting more fields from a document you already queried with the same engine.
 
-The comparison covers **Rust 0.4.5**, **Python 0.4.0** from PyPI and the **unreleased
-Python preview** at `1b77e00`. All three returned identical values in the same order
-for all 20 queries. Times are **microseconds per call** (1,000 µs = 1 ms). Each call
+The comparison covers **Rust 0.4.5**, **Python 0.4.0** from PyPI and **Python 0.5.0**
+(measured at `1b77e00` before the version bump). All three returned identical
+values in the same order for all 20 queries. Times are **microseconds per call** (1,000 µs = 1 ms). Each call
 includes every result in the row.
 
 ![Median repeat query time by engine, with 200 results per query](benchmarks/query-times.svg)
 
 For example, extracting 200 titles with `css:.title` took **2.17 ms** on a fresh
-document in Python 0.4.0 and **216 µs** on a repeat call. The preview took
+document in Python 0.4.0 and **216 µs** on a repeat call. Python 0.5.0 took
 **213 µs** on a repeat call. The larger change was in first-match queries.
 Extracting just the first VIN and applying two text functions went from **346 µs**
 to **6.3 µs** on a parsed page.
@@ -22,7 +22,7 @@ to **6.3 µs** on a parsed page.
 Each measurement reuses the document after a warm-up call. Regex operates on
 the original string, so it has no document parsing cost.
 
-| Engine | Query | Results | Rust 0.4.5 | Python 0.4.0 | Python preview |
+| Engine | Query | Results | Rust 0.4.5 | Python 0.4.0 | Python 0.5.0 |
 |:---|:---|---:|---:|---:|---:|
 | CSS | Product titles | 200 | 122 | 216 | 213 |
 | CSS | Current prices | 200 | 141 | 234 | 228 |
@@ -51,7 +51,7 @@ Each measurement uses a new instance with the input already loaded. The first
 query includes any lazy parsing. The process is already running, so compiled
 expressions may be cached.
 
-| Engine | Query | Results | Rust 0.4.5 | Python 0.4.0 | Python preview |
+| Engine | Query | Results | Rust 0.4.5 | Python 0.4.0 | Python 0.5.0 |
 |:---|:---|---:|---:|---:|---:|
 | CSS | Product titles | 200 | 6,213 | 2,167 | 2,249 |
 | CSS | Current prices | 200 | 5,694 | 2,210 | 2,537 |
@@ -96,7 +96,7 @@ or [read the exact queries and fixtures](chadselect-py/tests/bench.py).
 
 Run from the repository root with Rust 1.94.0 and CPython 3.12.3. A clean virtual
 environment keeps the PyPI baseline separate from the checkout. The runner builds
-Rust in release mode and loads the preview from `chadselect-py/src` in a separate
+Rust in release mode and loads the checkout from `chadselect-py/src` in a separate
 process. The Rust run used chadpath 0.3.3, chadmespath 0.3.0, scraper 0.21.0 and
 regex 1.13.2.
 

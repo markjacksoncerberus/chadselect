@@ -227,8 +227,7 @@ result = cs.select(0, "css:.item:has-text('Interior:') .value >> uppercase()")
 ## Query times
 
 These four queries each return 200 values from a document that has already been parsed.
-The Python preview includes unreleased optimizations. For the package installed by
-`pip install chadselect`, see the Python 0.4.0 bars.
+The chart compares Rust 0.4.5 with Python 0.4.0 and 0.5.0.
 
 [![Repeat query times for CSS, XPath, regex and JMESPath in Rust and Python](benchmarks/query-times.svg)](BENCHMARKS.md)
 
